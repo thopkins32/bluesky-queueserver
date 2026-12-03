@@ -8,14 +8,14 @@ Unreleased
 Added
 -----
 
-- New ``operation`` decorator, which marks a plan as an operation in the catalog served to a controller
-  (such as ``bluesky-httpserver`` 2.x): operation ID and version, JSON Schema of the parameters and
-  the map of device IDs to device names. The operation descriptor is included in plan descriptions
-  returned by ``plans_existing`` and ``plans_allowed`` API. Generating the list of existing plans fails
-  if two plans define the same operation. RE Worker converts strings passed to an operation to
-  devices only in the parameters in the device map, and only the device names listed in the map
-  (other names are rejected). Plan names, other device names and expressions are passed to
-  the plan as strings.
+- New ``queue_operation`` decorator, which marks a plan as a queue operation type offered to a controller
+  (such as ``bluesky-controller``): queue operation ID and version, JSON Schema of the parameters and the
+  map of device IDs to device names. The queue operation descriptor is included as ``queue_operation`` in
+  plan descriptions returned by ``plans_existing`` and ``plans_allowed`` API. Generating the list of
+  existing plans fails if two plans define the same queue operation. RE Worker converts strings passed to a
+  queue operation to devices only in the parameters in the device map, and only the device names listed in
+  the map (other names are rejected). Plan names, other device names and expressions are passed to the plan
+  as strings.
 
 - New ``controller_fronted`` configuration parameter (``--controller-fronted`` CLI parameter). In
   controller-fronted mode RE Manager refuses to start if IPython kernel is used or unless the control

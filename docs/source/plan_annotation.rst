@@ -1020,38 +1020,36 @@ and this component is the last, the matching plan names are always added
 to the list and the regular expression is always applied to the full name).
 **Device type keywords can not be used in plan name patterns.**
 
-.. _operation_decorator:
+.. _queue_operation_decorator:
 
-Operation Decorator
--------------------
+Queue Operation Decorator
+-------------------------
 
-The ``operation`` decorator (:ref:`plan_annotation_api`) marks a plan as an operation in the
-catalog served to a controller (such as ``bluesky-httpserver`` 2.x). The decorator defines
-the operation ID and version, the JSON Schema of the parameters clients may submit
-(a Pydantic model or a dictionary; the schema must set ``additionalProperties`` to ``False``)
-and the map from device IDs clients may pass to the names of devices in RE Worker namespace
-(the names must be device or subdevice names, such as ``det1`` or ``stage.det.val``, not
-name patterns). The controller validates the parameters, replaces the device IDs with the device
-names and submits the plan with the parameters as keyword arguments.
+The ``queue_operation`` decorator (:ref:`plan_annotation_api`) marks a plan as a queue operation type
+offered to a controller (such as ``bluesky-controller``). The decorator defines the queue operation ID
+and version, the JSON Schema of the parameters clients may submit (a Pydantic model or a dictionary; the
+schema must set ``additionalProperties`` to ``False``) and the map from device IDs clients may pass to the
+names of devices in RE Worker namespace (the names must be device or subdevice names, such as ``det1`` or
+``stage.det.val``, not name patterns). The controller validates the parameters, replaces the device IDs
+with the device names and submits the plan with the parameters as keyword arguments.
 
-RE Worker converts strings passed to an operation to devices only in the parameters in the device
-map, and only the names listed in the map for the parameter: each such parameter is annotated with
-the custom type ``Devices`` that lists the names (``Devices`` if the request schema defines the parameter
-as a string, ``typing.List[Devices]`` if it defines an array, either one otherwise), so the plan
-receives the devices whatever the type hint of the parameter is, and any other value is rejected.
-Strings passed in any other parameter, including names of plans and devices and expressions, are
-passed to the plan unchanged (conversion of plan and device names and evaluation of expressions
-are disabled). The decorator may be combined with ``parameter_annotation_decorator``: the annotation
-of a parameter in the device map is replaced as described above (its description, default value
-and other items are kept), and the annotations of other parameters are used to validate the values,
-but the strings are not converted to plans or devices.
+RE Worker converts strings passed to a queue operation to devices only in the parameters in the device
+map, and only the names listed in the map for the parameter: each such parameter is annotated with the
+custom type ``Devices`` that lists the names (``Devices`` if the request schema defines the parameter as a
+string, ``typing.List[Devices]`` if it defines an array, either one otherwise), so the plan receives the
+devices whatever the type hint of the parameter is, and any other value is rejected. Strings passed in any
+other parameter, including names of plans and devices and expressions, are passed to the plan unchanged
+(conversion of plan and device names and evaluation of expressions are disabled). The decorator may be
+combined with ``parameter_annotation_decorator``: the annotation of a parameter in the device map is
+replaced as described above (its description, default value and other items are kept), and the annotations
+of other parameters are used to validate the values, but the strings are not converted to plans or devices.
 
 .. code-block:: python
 
     from bluesky.plans import count
-    from bluesky_queueserver import operation
+    from bluesky_queueserver import queue_operation
 
-    @operation(
+    @queue_operation(
         id="demo.count",
         version="1",
         request_model={
@@ -1065,9 +1063,9 @@ but the strings are not converted to plans or devices.
     def count_operation(detectors):
         yield from count(detectors)
 
-The operation descriptor is included as ``operation`` in the plan description, which is saved
-in the list of existing plans and devices and returned by ``plans_existing`` and ``plans_allowed``
-API. Generation of the list fails if two plans define the operation with the same ID and version.
+The queue operation descriptor is included as ``queue_operation`` in the plan description, which is saved
+in the list of existing plans and devices and returned by ``plans_existing`` and ``plans_allowed`` API.
+Generation of the list fails if two plans define the queue operation with the same ID and version.
 
 .. _plan_annotation_api:
 
@@ -1079,4 +1077,4 @@ Plan Annotation API
     :toctree: generated
 
     parameter_annotation_decorator
-    operation
+    queue_operation

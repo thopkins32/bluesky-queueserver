@@ -3624,10 +3624,10 @@ def test_zmq_api_plans_allowed_and_devices_allowed_3_fail(re_manager, params, me
     assert resp2["devices_allowed_uid"] is None
 
 
-_script_operation_count = """
-from bluesky_queueserver import operation
+_script_queue_operation_count = """
+from bluesky_queueserver import queue_operation
 
-@operation(
+@queue_operation(
     id="demo.count",
     version="1",
     request_model={
@@ -3645,10 +3645,10 @@ def count_operation(detectors):
 
 def test_zmq_api_plans_allowed_and_devices_allowed_4(re_manager_pc_copy):  # noqa F811
     """
-    'plans_allowed' and 'plans_existing' return descriptors of operations defined in RE Worker namespace.
+    'plans_allowed' and 'plans_existing' return descriptors of queue operations defined in RE Worker namespace.
     """
     _, pc_path = re_manager_pc_copy
-    append_code_to_last_startup_file(pc_path, additional_code=_script_operation_count)
+    append_code_to_last_startup_file(pc_path, additional_code=_script_queue_operation_count)
 
     plans_allowed_uid = get_manager_status()["plans_allowed_uid"]
 
@@ -3671,10 +3671,10 @@ def test_zmq_api_plans_allowed_and_devices_allowed_4(re_manager_pc_copy):  # noq
         "devices": {"detectors": {"primary": "det1", "secondary": "det2"}},
     }
     resp2, _ = zmq_request("plans_allowed", {"user_group": _user_group})
-    assert resp2["plans_allowed"]["count_operation"]["operation"] == expected
-    assert "operation" not in resp2["plans_allowed"]["count"]
+    assert resp2["plans_allowed"]["count_operation"]["queue_operation"] == expected
+    assert "queue_operation" not in resp2["plans_allowed"]["count"]
     resp3, _ = zmq_request("plans_existing")
-    assert resp3["plans_existing"]["count_operation"]["operation"] == expected
+    assert resp3["plans_existing"]["count_operation"]["queue_operation"] == expected
 
     resp4, _ = zmq_request("environment_close")
     assert resp4["success"] is True
