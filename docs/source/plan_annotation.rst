@@ -1020,20 +1020,19 @@ and this component is the last, the matching plan names are always added
 to the list and the regular expression is always applied to the full name).
 **Device type keywords can not be used in plan name patterns.**
 
-.. _queue_operation_decorator:
+.. _plan_contract_decorator:
 
-Queue Operation Decorator
--------------------------
+Plan Contract Decorator
+-----------------------
 
-The ``queue_operation`` decorator (:ref:`plan_annotation_api`) marks a plan as a queue operation type
-offered to a controller (such as ``bluesky-controller``). The decorator defines the queue operation ID
-and version, the JSON Schema of the parameters clients may submit (a Pydantic model or a dictionary; the
+The ``plan_contract`` decorator (:ref:`plan_annotation_api`) declares a plan's contract for a controller
+(such as ``bluesky-controller``): a stable ID and version (a changed contract needs a new version), the JSON Schema of the parameters clients may submit (a Pydantic model or a dictionary; the
 schema must set ``additionalProperties`` to ``False``) and the map from device IDs clients may pass to the
 names of devices in RE Worker namespace (the names must be device or subdevice names, such as ``det1`` or
 ``stage.det.val``, not name patterns). The controller validates the parameters, replaces the device IDs
 with the device names and submits the plan with the parameters as keyword arguments.
 
-RE Worker converts strings passed to a queue operation to devices only in the parameters in the device
+RE Worker converts strings passed to a plan with a contract to devices only in the parameters in the device
 map, and only the names listed in the map for the parameter: each such parameter is annotated with the
 custom type ``Devices`` that lists the names (``Devices`` if the request schema defines the parameter as a
 string, ``typing.List[Devices]`` if it defines an array, either one otherwise), so the plan receives the
@@ -1047,9 +1046,9 @@ of other parameters are used to validate the values, but the strings are not con
 .. code-block:: python
 
     from bluesky.plans import count
-    from bluesky_queueserver import queue_operation
+    from bluesky_queueserver import plan_contract
 
-    @queue_operation(
+    @plan_contract(
         id="demo.count",
         version="1",
         request_model={
@@ -1063,9 +1062,9 @@ of other parameters are used to validate the values, but the strings are not con
     def count_operation(detectors):
         yield from count(detectors)
 
-The queue operation descriptor is included as ``queue_operation`` in the plan description, which is saved
+The plan contract is included as ``plan_contract`` in the plan description, which is saved
 in the list of existing plans and devices and returned by ``plans_existing`` and ``plans_allowed`` API.
-Generation of the list fails if two plans define the queue operation with the same ID and version.
+Generation of the list fails if two plans define a plan contract with the same ID and version.
 
 .. _plan_annotation_api:
 
@@ -1077,4 +1076,4 @@ Plan Annotation API
     :toctree: generated
 
     parameter_annotation_decorator
-    queue_operation
+    plan_contract

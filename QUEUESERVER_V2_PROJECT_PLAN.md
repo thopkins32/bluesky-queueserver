@@ -113,7 +113,7 @@ Existing profile collections are operational environments, not clean importable 
 A beamline worker may load its declared profile in the existing startup order and load a small registration adapter last:
 
 ```python
-@queue_operation(
+@plan_contract(
     id="hxn.fly2d",
     version="1",
     input_model=Fly2DRequest,

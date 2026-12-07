@@ -5,7 +5,7 @@ import jsonschema
 import pydantic
 import pytest
 
-from bluesky_queueserver.manager.annotation_decorator import parameter_annotation_decorator, queue_operation
+from bluesky_queueserver.manager.annotation_decorator import parameter_annotation_decorator, plan_contract
 
 _simple_annotation = {
     "description": "Simple generator function",
@@ -561,22 +561,22 @@ _count_devices = {"detectors": {"primary": "det1", "secondary": "det2"}}
     (_CountRequest, _CountRequest.model_json_schema()),
 ])
 # fmt: on
-def test_queue_operation_decorator_01(request_model, request_schema):
+def test_plan_contract_decorator_01(request_model, request_schema):
     """
-    ``queue_operation``: the descriptor is saved as a JSON-compatible copy and the plan is unchanged.
+    ``plan_contract``: the descriptor is saved as a JSON-compatible copy and the plan is unchanged.
     """
 
-    @queue_operation(id="demo.count", version="1", request_model=request_model, devices=_count_devices)
+    @plan_contract(id="demo.count", version="1", request_model=request_model, devices=_count_devices)
     def count_operation(detectors, num=1):
         yield from [num]
 
-    assert count_operation._queue_operation_descriptor_ == {
+    assert count_operation._plan_contract_ == {
         "id": "demo.count",
         "version": "1",
         "request_schema": request_schema,
         "devices": _count_devices,
     }
-    assert count_operation._queue_operation_descriptor_["devices"] is not _count_devices
+    assert count_operation._plan_contract_["devices"] is not _count_devices
     assert inspect.isgeneratorfunction(count_operation) is True
     assert list(count_operation(["det1"], num=3)) == [3]
 
@@ -600,15 +600,15 @@ def test_queue_operation_decorator_01(request_model, request_schema):
     ({"request_model": {"type": "object", "default": float("nan")}}, ValueError, "not JSON compliant"),
 ])
 # fmt: on
-def test_queue_operation_decorator_02_fail(params, ex_type, err_msg):
+def test_plan_contract_decorator_02_fail(params, ex_type, err_msg):
     """
-    ``queue_operation``: invalid descriptors are rejected when the plan is decorated.
+    ``plan_contract``: invalid descriptors are rejected when the plan is decorated.
     """
     defaults = {"id": "demo.count", "version": "1", "request_model": _count_request_schema}
     params = {**defaults, "devices": _count_devices, **params}
 
     with pytest.raises(ex_type, match=err_msg):
 
-        @queue_operation(**params)
+        @plan_contract(**params)
         def count_operation(detectors, num=1):
             yield from []

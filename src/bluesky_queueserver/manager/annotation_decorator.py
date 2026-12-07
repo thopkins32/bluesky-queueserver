@@ -65,7 +65,7 @@ _parameter_annotation_schema = {
     },
 }
 
-_queue_operation_descriptor_schema = {
+_plan_contract_schema = {
     "type": "object",
     "properties": {
         "id": {"type": "string", "minLength": 1},
@@ -335,11 +335,12 @@ def parameter_annotation_decorator(annotation):
     return function_wrap
 
 
-def queue_operation(*, id, version, request_model, devices=None):
+def plan_contract(*, id, version, request_model, devices=None):
     """
-    The decorator marks a plan as a queue operation type offered to a controller (such as
-    ``bluesky-controller``). Clients of the controller request the queue operation by ``id`` and
-    ``version`` and pass parameters, which the controller validates against ``request_model``.
+    The decorator declares a plan's contract for a controller (such as ``bluesky-controller``):
+    a stable ``id`` and ``version``, the JSON Schema of the parameters and the device ids clients
+    may name. Clients of the controller request the plan by ``id`` and ``version`` and pass parameters,
+    which the controller validates against ``request_model``.
     The controller then executes the plan with the parameters as keyword arguments, replacing
     the device ids listed in ``devices`` with the names of the devices in RE Worker namespace.
     RE Worker converts the strings passed to the plan to devices only in the parameters listed in
@@ -348,8 +349,8 @@ def queue_operation(*, id, version, request_model, devices=None):
     unchanged. The annotation of a parameter listed in ``devices`` replaces the type hint and
     the annotation defined by ``parameter_annotation_decorator`` for the parameter.
 
-    The queue operation descriptor is saved as ``_queue_operation_descriptor_`` attribute of the
-    function. It is included as ``queue_operation`` in the plan description, which is saved to the
+    The plan contract is saved as ``_plan_contract_`` attribute of the
+    function. It is included as ``plan_contract`` in the plan description, which is saved to the
     list of existing plans and devices and returned by ``plans_existing`` and ``plans_allowed`` API.
     The combination of ``id`` and ``version`` must be unique among the plans in RE Worker namespace.
 
@@ -360,7 +361,7 @@ def queue_operation(*, id, version, request_model, devices=None):
             detectors: list[str]
             num: int = pydantic.Field(1, ge=1)
 
-        @queue_operation(
+        @plan_contract(
             id="demo.count",
             version="1",
             request_model=CountRequest,
@@ -372,9 +373,9 @@ def queue_operation(*, id, version, request_model, devices=None):
     Parameters
     ----------
     id: str
-        Identifier of the queue operation.
+        Stable identifier of the plan contract.
     version: str
-        Version of the queue operation. Changed parameters require a new version.
+        Version of the plan contract. A changed contract needs a new version.
     request_model: pydantic.BaseModel or dict
         Pydantic model or JSON Schema (draft 2020-12) of the parameters. The schema must set
         ``additionalProperties`` to ``False``. Each property must be a parameter of the function.
@@ -419,10 +420,10 @@ def queue_operation(*, id, version, request_model, devices=None):
         descriptor = {"id": id, "version": version, "request_schema": request_schema, "devices": devices or {}}
         descriptor = json.loads(json.dumps(descriptor, allow_nan=False))
 
-        jsonschema.validate(instance=descriptor, schema=_queue_operation_descriptor_schema)
+        jsonschema.validate(instance=descriptor, schema=_plan_contract_schema)
         jsonschema.Draft202012Validator.check_schema(descriptor["request_schema"])
 
-        name = f"Queue operation {id!r} version {version!r} (function '{func.__name__}')"
+        name = f"Plan contract {id!r} version {version!r} (function '{func.__name__}')"
         if descriptor["request_schema"].get("additionalProperties") is not False:
             raise ValueError(f"{name}: the request schema must set 'additionalProperties' to False.")
 
@@ -432,7 +433,7 @@ def queue_operation(*, id, version, request_model, devices=None):
         if param_unknown:
             raise ValueError(f"{name}: parameters {param_unknown} are not in the signature of the function.")
 
-        wrapper._queue_operation_descriptor_ = descriptor
+        wrapper._plan_contract_ = descriptor
 
         return wrapper
 

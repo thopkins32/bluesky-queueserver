@@ -8,12 +8,12 @@ Unreleased
 Added
 -----
 
-- New ``queue_operation`` decorator, which marks a plan as a queue operation type offered to a controller
-  (such as ``bluesky-controller``): queue operation ID and version, JSON Schema of the parameters and the
-  map of device IDs to device names. The queue operation descriptor is included as ``queue_operation`` in
+- New ``plan_contract`` decorator, which declares a plan's contract for a controller
+  (such as ``bluesky-controller``): ID and version (a changed contract needs a new version), JSON Schema of the parameters and the
+  map of device IDs to device names. The plan contract is included as ``plan_contract`` in
   plan descriptions returned by ``plans_existing`` and ``plans_allowed`` API. Generating the list of
-  existing plans fails if two plans define the same queue operation. RE Worker converts strings passed to a
-  queue operation to devices only in the parameters in the device map, and only the device names listed in
+  existing plans fails if two plans define the same plan contract. RE Worker converts strings passed to a
+  plan with a contract to devices only in the parameters in the device map, and only the device names listed in
   the map (other names are rejected). Plan names, other device names and expressions are passed to the plan
   as strings.
 

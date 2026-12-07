@@ -5276,9 +5276,9 @@ def test_prepare_plan_5(plan, from_nspace):
             assert obj != eval(v, ns_other, ns_other)
 
 
-_script_test_queue_operations = """
+_script_test_plan_contracts = """
 import typing
-from bluesky_queueserver import parameter_annotation_decorator, queue_operation
+from bluesky_queueserver import parameter_annotation_decorator, plan_contract
 
 _op_schema = {
     "type": "object",
@@ -5292,7 +5292,7 @@ _op_schema = {
 }
 _op_devices = {"detectors": {"primary": "det1", "secondary": "det2"}, "motor": {"x": "motor1"}}
 
-@queue_operation(id="test.hints", version="1", request_model=_op_schema, devices=_op_devices)
+@plan_contract(id="test.hints", version="1", request_model=_op_schema, devices=_op_devices)
 def op_hints(detectors: list, motor: typing.Any = None, sample=None, md=None, func=None):
     yield from []
 
@@ -5306,22 +5306,22 @@ _op_annotation = {
     }
 }
 
-@queue_operation(id="test.annotated", version="1", request_model=_op_schema, devices=_op_devices)
+@plan_contract(id="test.annotated", version="1", request_model=_op_schema, devices=_op_devices)
 @parameter_annotation_decorator(_op_annotation)
 def op_annotated(detectors, motor=None, sample=None, md=None, func=None):
     yield from []
 
 @parameter_annotation_decorator(_op_annotation)
-@queue_operation(id="test.annotated_inner", version="1", request_model=_op_schema, devices=_op_devices)
+@plan_contract(id="test.annotated_inner", version="1", request_model=_op_schema, devices=_op_devices)
 def op_annotated_inner(detectors, motor=None, sample=None, md=None, func=None):
     yield from []
 """
 
 
-def _gen_environment_queue_operations():
+def _gen_environment_plan_contracts():
     pc_path = get_default_startup_dir()
     nspace = load_profile_collection(pc_path)
-    exec(_script_test_queue_operations, nspace, nspace)
+    exec(_script_test_plan_contracts, nspace, nspace)
     existing_plans, existing_devices, plans, devices = existing_plans_and_devices_from_nspace(nspace=nspace)
     allowed_plans, allowed_devices = load_allowed_plans_and_devices(
         path_existing_plans_and_devices=None,
@@ -5337,14 +5337,14 @@ def _gen_environment_queue_operations():
 # fmt: off
 @pytest.mark.parametrize("plan_name", ["op_hints", "op_annotated", "op_annotated_inner"])
 # fmt: on
-def test_prepare_plan_6_queue_operation(plan_name):
+def test_prepare_plan_6_plan_contract(plan_name):
     """
-    ``prepare_plan``: for a plan decorated with ``queue_operation``, only the names in the device map of
+    ``prepare_plan``: for a plan decorated with ``plan_contract``, only the names in the device map of
     a parameter are converted to devices (regardless of the type hint or ``parameter_annotation_decorator``).
     Other strings, including names of devices and plans and the default defined in the decorator,
     are passed to the plan unchanged.
     """
-    env, nspace = _gen_environment_queue_operations()
+    env, nspace = _gen_environment_plan_contracts()
     md = {"note": "motor2.velocity", "x": ["det2", "count"], "f": "count"}
     kwargs = {"detectors": ["det1", "det2"], "motor": "motor1", "md": copy.deepcopy(md), "func": "count"}
     plan = {"name": plan_name, "user_group": _user_group, "kwargs": kwargs}

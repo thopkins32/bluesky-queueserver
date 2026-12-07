@@ -1042,8 +1042,8 @@ def prepare_plan(plan, *, plans_in_nspace, devices_in_nspace, allowed_plans, all
 
     for p_name in default_params:
         value = default_params[p_name]
-        if "queue_operation" in group_plans[plan_name]:
-            # Queue operations process the default as a value of the parameter (only names in the device map
+        if "plan_contract" in group_plans[plan_name]:
+            # Plans with a contract process the default as a value of the parameter (only names in the device map
             # are converted to devices).
             pp = param_descriptions.get(p_name, {})
         else:
@@ -2761,10 +2761,10 @@ def _parse_docstring(docstring):
     return doc_annotation
 
 
-def _queue_operation_device_annotation(queue_operation, parameter_name, *, existing_plans, existing_devices):
+def _plan_contract_device_annotation(plan_contract, parameter_name, *, existing_plans, existing_devices):
     """
-    Returns the annotation of a parameter in the device map of a queue operation (the descriptor
-    defined by the ``queue_operation`` decorator). The annotation lists exactly the device names
+    Returns the annotation of a parameter in the device map of a plan contract (the contract
+    declared by the ``plan_contract`` decorator). The annotation lists exactly the device names
     in the map as the devices accepted by the parameter, so RE Worker converts those names
     and rejects any other value. The parameter accepts one name if the request schema defines
     the parameter as a string, a list of names if it defines an array, and either otherwise.
@@ -2772,7 +2772,7 @@ def _queue_operation_device_annotation(queue_operation, parameter_name, *, exist
     ``parameter_annotation_decorator``.
     """
     type_name = "Devices"
-    schema_type = queue_operation["request_schema"].get("properties", {}).get(parameter_name, {}).get("type", None)
+    schema_type = plan_contract["request_schema"].get("properties", {}).get(parameter_name, {}).get("type", None)
     if schema_type == "string":
         annotation_type = type_name
     elif schema_type == "array":
@@ -2780,7 +2780,7 @@ def _queue_operation_device_annotation(queue_operation, parameter_name, *, exist
     else:
         annotation_type = f"typing.Union[{type_name}, typing.List[{type_name}]]"
 
-    device_names = sorted(set(queue_operation["devices"][parameter_name].values()))
+    device_names = sorted(set(plan_contract["devices"][parameter_name].values()))
     annotation = {"type": annotation_type, "devices": {type_name: device_names}}
     return _expand_parameter_annotation(
         annotation, existing_devices=existing_devices, existing_plans=existing_plans
@@ -2797,9 +2797,9 @@ def _process_plan(plan, *, existing_devices, existing_plans):
     to the decorator override the descriptions from the docstring and Python parameter annotations
     from the function header.
 
-    If the plan is decorated with ``queue_operation``, then each parameter in the device map of the queue
+    If the plan is decorated with ``plan_contract``, then each parameter in the device map of the queue
     operation is annotated with the list of device names from the map (see
-    ``_queue_operation_device_annotation()``), which overrides other annotations of the parameter, and
+    ``_plan_contract_device_annotation()``), which overrides other annotations of the parameter, and
     conversion of plan names, device names (except the names in the map) and expressions is disabled for
     all parameters.
 
@@ -2852,7 +2852,7 @@ def _process_plan(plan, *, existing_devices, existing_plans):
                 <parameter_name_3>: ...
                 ...
             ],
-            "queue_operation": <descriptor defined by the 'queue_operation' decorator>,  # only for queue
+            "plan_contract": <descriptor defined by the 'plan_contract' decorator>,  # only for queue
                                                                                 # operations
         }
 
@@ -3120,10 +3120,10 @@ def _process_plan(plan, *, existing_devices, existing_plans):
         # Properties
         ret["properties"]["is_generator"] = inspect.isgeneratorfunction(plan) or inspect.isgenerator(plan)
 
-        # Queue operation descriptor defined by the 'queue_operation' decorator
-        queue_operation = getattr(plan, "_queue_operation_descriptor_", None)
-        if queue_operation:
-            ret["queue_operation"] = copy.deepcopy(queue_operation)
+        # plan contract defined by the 'plan_contract' decorator
+        plan_contract = getattr(plan, "_plan_contract_", None)
+        if plan_contract:
+            ret["plan_contract"] = copy.deepcopy(plan_contract)
 
         # Plan description
         desc = None
@@ -3201,10 +3201,10 @@ def _process_plan(plan, *, existing_devices, existing_plans):
                 if annotation:
                     # The case when annotation does exist (otherwise it is None)
                     annotation = {"type": annotation}
-            if queue_operation and (p.name in queue_operation["devices"]):
+            if plan_contract and (p.name in plan_contract["devices"]):
                 # The devices of the parameter are exactly the values of the device map
-                annotation = _queue_operation_device_annotation(
-                    queue_operation, p.name, existing_plans=existing_plans, existing_devices=existing_devices
+                annotation = _plan_contract_device_annotation(
+                    plan_contract, p.name, existing_plans=existing_plans, existing_devices=existing_devices
                 )
             if default and p.default is inspect.Parameter.empty:
                 # The default value in the decorator overrides the default value in the header,
@@ -3237,12 +3237,12 @@ def _process_plan(plan, *, existing_devices, existing_plans):
                     working_dict["convert_device_names"] = True
                 if convert_values["eval_expressions"] and ("eval_expressions" not in working_dict):
                     working_dict["eval_expressions"] = True
-            if queue_operation:
-                # Strings passed to a queue operation are converted only to the devices listed in the device
+            if plan_contract:
+                # Strings passed to a plan with a contract are converted only to the devices listed in the device
                 # map (by the annotation set above). Plan names and expressions are never converted.
                 working_dict["convert_plan_names"] = False
                 working_dict.pop("eval_expressions", None)
-                if p.name in queue_operation["devices"]:
+                if p.name in plan_contract["devices"]:
                     working_dict.pop("convert_device_names", None)
                 else:
                     working_dict["convert_device_names"] = False
@@ -3303,7 +3303,7 @@ def _prepare_plans(plans, *, existing_devices, ignore_invalid_plans=False):
     Raises
     ------
     ValueError
-        Two plans define the same queue operation (the same queue operation ID and version).
+        Two plans define the same plan contract (the same ID and version).
     """
     reg_plans = reg_ns_items.reg_plans
 
@@ -3329,18 +3329,18 @@ def _prepare_plans(plans, *, existing_devices, ignore_invalid_plans=False):
             else:
                 raise
 
-    # Each queue operation must be defined by one plan. Duplicates fail even if invalid plans are ignored.
-    queue_operation_plans = {}
+    # Each plan contract must be declared by one plan. Duplicates fail even if invalid plans are ignored.
+    plan_contract_plans = {}
     for name in sorted(prepared_plans):
-        queue_operation = prepared_plans[name].get("queue_operation", None)
-        if queue_operation:
-            key = (queue_operation["id"], queue_operation["version"])
-            if key in queue_operation_plans:
+        plan_contract = prepared_plans[name].get("plan_contract", None)
+        if plan_contract:
+            key = (plan_contract["id"], plan_contract["version"])
+            if key in plan_contract_plans:
                 raise ValueError(
-                    f"Plans '{queue_operation_plans[key]}' and '{name}' define the same queue operation "
+                    f"Plans '{plan_contract_plans[key]}' and '{name}' define the same plan contract "
                     f"{key[0]!r} version {key[1]!r}"
                 )
-            queue_operation_plans[key] = name
+            plan_contract_plans[key] = name
 
     return prepared_plans
 
