@@ -337,6 +337,8 @@ def parameter_annotation_decorator(annotation):
 
 def plan_contract(*, id, version, request_model, devices=None):
     """
+    TODO: See if we can use `typing.Annotated` instead of the `devices` map.
+    
     The decorator declares a plan's contract for a controller (such as ``bluesky-controller``):
     a stable ``id`` and ``version``, the JSON Schema of the parameters and the device ids clients
     may name. Clients of the controller request the plan by ``id`` and ``version`` and pass parameters,
